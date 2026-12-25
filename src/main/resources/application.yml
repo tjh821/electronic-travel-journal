@@ -1,0 +1,13 @@
+server:
+  port: 8091
+  address: 127.0.0.1
+spring:
+  config:
+    import: optional:file:./local.properties
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/travel_journal_p0?serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+  jackson:
+    deserialization:
+      fail-on-trailing-tokens: true

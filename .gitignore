@@ -1,0 +1,7 @@
+target/
+.idea/
+local.*
+*.log
+node_modules/
+tools/spec.md
+http-client.private.env.json

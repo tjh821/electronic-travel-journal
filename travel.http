@@ -1,0 +1,39 @@
+@base = http://127.0.0.1:8091
+
+### 我的资料
+GET {{base}}/me
+Authorization: Bearer {{access}}
+X-Client: idea-1
+X-Request-Id: {{$uuid}}
+X-Device-Id: idea-local
+
+### 新建旅行
+POST {{base}}/trips
+Authorization: Bearer {{access}}
+X-Client: idea-1
+X-Request-Id: {{$uuid}}
+X-Device-Id: idea-local
+Idempotency-Key: {{$uuid}}
+Content-Type: application/json
+
+{"destination":"大理","startDate":"2026-12-25","days":2,"travelers":2}
+
+> {% client.global.set("tripId",response.body.data.tripId); %}
+
+### 手动记账
+POST {{base}}/trips/{{tripId}}/expenses
+Authorization: Bearer {{access}}
+X-Client: idea-1
+X-Request-Id: {{$uuid}}
+X-Device-Id: idea-local
+Idempotency-Key: {{$uuid}}
+Content-Type: application/json
+
+{"amountMinor":3800,"currency":"CNY","category":"transport","occurredAt":1797811140,"note":"打车","splitMode":"equal","splitCount":2}
+
+### 账本
+GET {{base}}/trips/{{tripId}}/ledger
+Authorization: Bearer {{access}}
+X-Client: idea-1
+X-Request-Id: {{$uuid}}
+X-Device-Id: idea-local
