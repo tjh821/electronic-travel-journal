@@ -52,6 +52,10 @@
     {
       "name": "A9 路线数据与社区状态",
       "description": "路线数据与社区状态"
+    },
+    {
+      "name": "B1 验证码与个人数据",
+      "description": "验证码与个人数据"
     }
   ],
   "paths": {
@@ -266,6 +270,257 @@
         "x-frontend": "启动时读取两份协议的版本及地址，用户同意后才提交版本号。",
         "x-backend": "返回当前已发布协议，更新只覆盖生效指针，保留历史同意记录。",
         "x-acceptance": "切换协议版本后，携旧版登录返回 40002。"
+      }
+    },
+    "/auth/challenges": {
+      "post": {
+        "tags": [
+          "B1 验证码与个人数据"
+        ],
+        "summary": "14.2 申请验证码",
+        "operationId": "sendCode",
+        "description": "完成依赖 短信网关\n\n填写手机号后请求验证码，按 retryAfterSec 控制重新发送。\n\n隔离测试号码可接本地短信替身；按手机号、设备与来源限流。\n\n验收时检查 真实号码可收取验证码，响应与普通日志不含验证码。\n\n本地联调：显式配置 AUTH_DEV_FIXED_CODE 时由固定验证码替身下发（当前本地为 123456），未配置返回 10503；同一手机号或同一设备 60 秒内重复申请返回 10003，并带 Retry-After 响应头。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/X-Request-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-Client"
+          },
+          {
+            "$ref": "#/components/parameters/X-Device-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-API-Version"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功，异步任务须检查 status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId",
+                    "timestamp"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int32",
+                      "enum": [
+                        0
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Challenge"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒"
+                    }
+                  }
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 0,
+                      "message": "success",
+                      "data": {
+                        "challengeId": "ch_01",
+                        "expireAt": 1797812100,
+                        "retryAfterSec": 60
+                      },
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求失败 · 10001 参数格式、枚举或条件不合法 · 10002 缺少必填参数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10001": {
+                    "value": {
+                      "code": 10001,
+                      "message": "参数格式、枚举或条件不合法",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E10002": {
+                    "value": {
+                      "code": 10002,
+                      "message": "缺少必填参数",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求失败 · 10404 资源或路由不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10404": {
+                    "value": {
+                      "code": 10404,
+                      "message": "资源或路由不存在",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求失败 · 10004 幂等键已用于不同请求",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10004": {
+                    "value": {
+                      "code": 10004,
+                      "message": "幂等键已用于不同请求",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求失败 · 10003 请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10003": {
+                    "value": {
+                      "code": 10003,
+                      "message": "请求过于频繁",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "description": "建议等待秒数"
+              }
+            }
+          },
+          "500": {
+            "description": "请求失败 · 10500 服务内部异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10500": {
+                    "value": {
+                      "code": 10500,
+                      "message": "服务内部异常",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "请求失败 · 10503 服务暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10503": {
+                    "value": {
+                      "code": 10503,
+                      "message": "服务暂不可用",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendCode"
+              },
+              "example": {
+                "phone": "+8600000000000",
+                "purpose": "login"
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-access": "免登录",
+        "x-delivery-group": "B1",
+        "x-frontend": "填写手机号后请求验证码，按 retryAfterSec 控制重新发送。",
+        "x-backend": "隔离测试号码可接本地短信替身；按手机号、设备与来源限流。",
+        "x-acceptance": "真实号码可收取验证码，响应与普通日志不含验证码。",
+        "x-dependency": "短信网关"
       }
     },
     "/auth/guests": {
@@ -804,6 +1059,284 @@
         "x-frontend": "同一设备并发过期只发一次刷新，请求成功后原子替换凭证对。",
         "x-backend": "按会话校验并轮换刷新令牌，旧令牌失效；网络重放复用原幂等结果。",
         "x-acceptance": "旧凭证换新键再用返回 40003；清理会话并回到登录。"
+      }
+    },
+    "/auth/sessions": {
+      "post": {
+        "tags": [
+          "B1 验证码与个人数据"
+        ],
+        "summary": "14.3 注册或登录",
+        "operationId": "verifyLogin",
+        "description": "完成依赖 短信验证\n\n传 challengeId、验证码和生效协议，成功后保存会话。\n\n验证流水一次性消费；首次注册，已有手机号直接登录，绑定同意记录。\n\n验收时检查 同一手机号再次登录 accountId 不变、isNew=false，过期验证码返回 40001。\n\n开发环境以短信替身测试。本例验证码在本地固定验证码替身模式下可用；真实环境请替换为短信收到的验证码。登录过期时间以服务端返回为准。\n\n本地联调：固定验证码为 123456；challengeId 填「申请验证码」接口返回的值，同一手机号 60 秒内只能申请一次。验证码错误、过期、已消费或连续错 5 次返回 40001，协议版本不符返回 40002。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/X-Request-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-Client"
+          },
+          {
+            "$ref": "#/components/parameters/X-Device-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-API-Version"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功，异步任务须检查 status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId",
+                    "timestamp"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int32",
+                      "enum": [
+                        0
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Session"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒"
+                    }
+                  }
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 0,
+                      "message": "success",
+                      "data": {
+                        "accountId": "a_01",
+                        "role": "user",
+                        "accessToken": "demo_access",
+                        "expireAt": 1797812100,
+                        "refreshToken": "demo_refresh",
+                        "isNew": true,
+                        "refreshExpireAt": 1800403200
+                      },
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求失败 · 10001 参数格式、枚举或条件不合法 · 10002 缺少必填参数 · 40001 验证码无效或已过期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10001": {
+                    "value": {
+                      "code": 10001,
+                      "message": "参数格式、枚举或条件不合法",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E10002": {
+                    "value": {
+                      "code": 10002,
+                      "message": "缺少必填参数",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E40001": {
+                    "value": {
+                      "code": 40001,
+                      "message": "验证码无效或已过期",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求失败 · 10404 资源或路由不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10404": {
+                    "value": {
+                      "code": 10404,
+                      "message": "资源或路由不存在",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求失败 · 40002 协议版本已更新 · 10004 幂等键已用于不同请求",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E40002": {
+                    "value": {
+                      "code": 40002,
+                      "message": "协议版本已更新",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E10004": {
+                    "value": {
+                      "code": 10004,
+                      "message": "幂等键已用于不同请求",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求失败 · 10003 请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10003": {
+                    "value": {
+                      "code": 10003,
+                      "message": "请求过于频繁",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "description": "建议等待秒数"
+              }
+            }
+          },
+          "500": {
+            "description": "请求失败 · 10500 服务内部异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10500": {
+                    "value": {
+                      "code": 10500,
+                      "message": "服务内部异常",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "请求失败 · 10503 服务暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10503": {
+                    "value": {
+                      "code": 10503,
+                      "message": "服务暂不可用",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              },
+              "example": {
+                "challengeId": "ch_01",
+                "code": "123456",
+                "consent": {
+                  "termsVersion": "terms-v1",
+                  "privacyVersion": "privacy-v1",
+                  "decision": "confirmed"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-access": "免登录",
+        "x-delivery-group": "B1",
+        "x-frontend": "传 challengeId、验证码和生效协议，成功后保存会话。",
+        "x-backend": "验证流水一次性消费；首次注册，已有手机号直接登录，绑定同意记录。",
+        "x-acceptance": "同一手机号再次登录 accountId 不变、isNew=false，过期验证码返回 40001。",
+        "x-dependency": "短信验证"
       }
     },
     "/auth/sessions/current": {
@@ -22162,6 +22695,92 @@
             },
             "minItems": 1,
             "description": "按顺序发送，含按需附加的 ZIP"
+          }
+        }
+      },
+      "SendCode": {
+        "title": "验证码请求",
+        "type": "object",
+        "description": "",
+        "required": [
+          "phone",
+          "purpose"
+        ],
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "description": "带国家码的手机号，示例不可用"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "login",
+              "delete_account"
+            ],
+            "description": "使用目的"
+          }
+        }
+      },
+      "Challenge": {
+        "title": "验证请求",
+        "type": "object",
+        "description": "",
+        "required": [
+          "challengeId",
+          "expireAt",
+          "retryAfterSec"
+        ],
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "验证流水 ID"
+          },
+          "expireAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "到期时间"
+          },
+          "retryAfterSec": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "description": "允许再次申请前的等待秒数"
+          }
+        }
+      },
+      "Login": {
+        "title": "验证并登录",
+        "type": "object",
+        "description": "",
+        "required": [
+          "challengeId",
+          "code",
+          "consent"
+        ],
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "登录验证流水 ID"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10,
+            "description": "短信验证码，示例无效"
+          },
+          "consent": {
+            "description": "同意当前协议",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Accept"
+              }
+            ]
           }
         }
       }

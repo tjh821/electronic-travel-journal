@@ -12,6 +12,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SessionService {
 
+  /** 普通访问令牌有效期：15000 分钟（900000 秒）。 */
+  private static final long ACCESS_TTL_SECONDS = 15_000L * 60;
+
   private final SessionMapper sessions;
   private final AccessTokens tokens;
 
@@ -34,11 +37,20 @@ public class SessionService {
   }
 
   public ObjectNode issue(String account, String device, boolean guest) {
+    return issue(account, device, guest, guest);
+  }
+
+  public ObjectNode issue(
+    String account,
+    String device,
+    boolean guest,
+    boolean isNew
+  ) {
     var session = new SessionEntity();
     session.accountId = account;
     session.device = device;
     session.identityType = guest ? "guest" : "user";
-    session.expires = now() + 900;
+    session.expires = now() + ACCESS_TTL_SECONDS;
     session.refreshExpires = guest ? null : now() + 2592000;
     String access = tokens.issue(
       account,
@@ -64,7 +76,7 @@ public class SessionService {
       "refreshExpireAt",
       session.refreshExpires,
       "isNew",
-      guest
+      isNew
     );
   }
 

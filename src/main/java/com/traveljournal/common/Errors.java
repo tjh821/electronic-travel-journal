@@ -34,8 +34,12 @@ public class Errors {
   })
   public ResponseEntity<?> handle(Exception e, HttpServletRequest r) {
     int code = e instanceof Fault f ? f.code : 10001;
-    return ResponseEntity.status(
+    var builder = ResponseEntity.status(
       Api.spec.at("/errors/" + code + "/0").asInt(400)
-    ).body(Api.response(code, null, r));
+    );
+    if (e instanceof Fault f && f.retryAfter != null) {
+      builder.header("Retry-After", String.valueOf(f.retryAfter));
+    }
+    return builder.body(Api.response(code, null, r));
   }
 }

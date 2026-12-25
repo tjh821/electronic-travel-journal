@@ -4397,6 +4397,92 @@
           "description": "按顺序发送，含按需附加的 ZIP"
         }
       }
+    },
+    "SendCode": {
+      "title": "验证码请求",
+      "type": "object",
+      "description": "",
+      "required": [
+        "phone",
+        "purpose"
+      ],
+      "properties": {
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "description": "带国家码的手机号，示例不可用"
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "login",
+            "delete_account"
+          ],
+          "description": "使用目的"
+        }
+      }
+    },
+    "Challenge": {
+      "title": "验证请求",
+      "type": "object",
+      "description": "",
+      "required": [
+        "challengeId",
+        "expireAt",
+        "retryAfterSec"
+      ],
+      "properties": {
+        "challengeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "验证流水 ID"
+        },
+        "expireAt": {
+          "type": "integer",
+          "format": "int64",
+          "description": "到期时间"
+        },
+        "retryAfterSec": {
+          "type": "integer",
+          "format": "int32",
+          "minimum": 1,
+          "description": "允许再次申请前的等待秒数"
+        }
+      }
+    },
+    "Login": {
+      "title": "验证并登录",
+      "type": "object",
+      "description": "",
+      "required": [
+        "challengeId",
+        "code",
+        "consent"
+      ],
+      "properties": {
+        "challengeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "登录验证流水 ID"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10,
+          "description": "短信验证码，示例无效"
+        },
+        "consent": {
+          "description": "同意当前协议",
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/Accept"
+            }
+          ]
+        }
+      }
     }
   },
   "errors": {
@@ -5487,5 +5573,21 @@
     "params": [],
     "write": true,
     "access": "正式用户令牌"
+  },
+  "sendCode": {
+    "schema": {
+      "$ref": "#/components/schemas/SendCode"
+    },
+    "params": [],
+    "write": true,
+    "access": "免登录"
+  },
+  "verifyLogin": {
+    "schema": {
+      "$ref": "#/components/schemas/Login"
+    },
+    "params": [],
+    "write": true,
+    "access": "免登录"
   }
 }

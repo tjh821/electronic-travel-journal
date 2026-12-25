@@ -2,6 +2,7 @@ package com.traveljournal.user.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.traveljournal.common.Api;
+import com.traveljournal.user.service.LoginService;
 import com.traveljournal.user.service.UserService;
 import com.traveljournal.user.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,9 +16,16 @@ public class UserController {
 
   private final SessionService sessions;
 
-  public UserController(Api api, SessionService sessions) {
+  private final LoginService login;
+
+  public UserController(
+    Api api,
+    SessionService sessions,
+    LoginService login
+  ) {
     this.sessions = sessions;
     this.api = api;
+    this.login = login;
   }
 
   /** 14.1 获取最新协议 */
@@ -29,6 +37,30 @@ public class UserController {
   ) {
     return api.execute("policies", request, path, body, c ->
       new UserService(c, sessions).policies()
+    );
+  }
+
+  /** 14.2 申请验证码（本地联调使用固定验证码替身） */
+  @RequestMapping(path = "/auth/challenges", method = RequestMethod.POST)
+  public Object sendCode(
+    HttpServletRequest request,
+    @PathVariable Map<String, String> path,
+    @RequestBody(required = false) JsonNode body
+  ) {
+    return api.execute("sendCode", request, path, body, c ->
+      login.sendCode(c)
+    );
+  }
+
+  /** 14.3 注册或登录 */
+  @RequestMapping(path = "/auth/sessions", method = RequestMethod.POST)
+  public Object verifyLogin(
+    HttpServletRequest request,
+    @PathVariable Map<String, String> path,
+    @RequestBody(required = false) JsonNode body
+  ) {
+    return api.execute("verifyLogin", request, path, body, c ->
+      login.verifyLogin(c)
     );
   }
 

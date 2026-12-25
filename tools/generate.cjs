@@ -1,3 +1,4 @@
+// 一次性脚手架生成器：仅用于最初搭建。重跑会覆盖已手工扩展的认证接口、contract.json 与 schema.sql，勿直接执行。
 const fs = require("fs"),
   a = require("../a.json"),
   root = "src/main/java/com/traveljournal/",

@@ -2,6 +2,7 @@ const fs = require("fs"),
   assert = require("assert/strict"),
   crypto = require("crypto"),
   a = require("../a.json"),
+  contract = require("../src/main/resources/contract.json"),
   exec = require("child_process").execFileSync;
 const uid = () => crypto.randomUUID().replaceAll("-", ""),
   sha = (x) => crypto.createHash("sha256").update(x).digest("hex");
@@ -31,6 +32,64 @@ function sql(s) {
 for (let [path, p] of Object.entries(a.paths))
   for (let [method, o] of Object.entries(p))
     ops[o.operationId] = { path, method, ...o };
+// B 组登录接口：仅本地联调启用固定验证码时由本脚本验证
+const wrap = (dataRef) => ({
+  "x-access": "免登录",
+  responses: {
+    200: {
+      content: {
+        "application/json": {
+          schema: {
+            type: "object",
+            required: ["code", "message", "data", "traceId", "timestamp"],
+            properties: {
+              code: { type: "integer", format: "int32", enum: [0] },
+              message: { type: "string" },
+              data: { $ref: dataRef },
+              traceId: { type: "string" },
+              timestamp: { type: "integer", format: "int64" },
+            },
+          },
+        },
+      },
+    },
+  },
+});
+ops.sendCode = {
+  path: "/auth/challenges",
+  method: "post",
+  ...wrap("#/components/schemas/Challenge"),
+  requestBody: {
+    content: {
+      "application/json": {
+        example: { phone: "+8600000000000", purpose: "login" },
+      },
+    },
+  },
+};
+ops.verifyLogin = {
+  path: "/auth/sessions",
+  method: "post",
+  ...wrap("#/components/schemas/Session"),
+  requestBody: {
+    content: {
+      "application/json": {
+        example: {
+          challengeId: "",
+          code: "",
+          consent: {
+            termsVersion: "terms-v1",
+            privacyVersion: "privacy-v1",
+            decision: "confirmed",
+          },
+        },
+      },
+    },
+  },
+};
+let loginPhone = "",
+  loginAccounts = [],
+  loginDevices = [];
 const example = (op) =>
   ops[op].responses[200].content["application/json"].examples.success.value
     .data;
@@ -61,7 +120,7 @@ const session = (id, key, ref) =>
   "','user',unix_timestamp()+3600,unix_timestamp()+86400);";
 const profile = (id) => ({ ...example("me"), accountId: id });
 function validate(schema, data, path) {
-  if (schema.$ref) schema = a.components.schemas[schema.$ref.split("/").pop()];
+  if (schema.$ref) schema = contract.schemas[schema.$ref.split("/").pop()];
   if (schema.nullable && data === null) return;
   for (let s of schema.allOf || []) validate(s, data, path);
   if (schema.enum) assert(schema.enum.includes(data), path + " enum");
@@ -90,6 +149,7 @@ async function call(
   expected = 0,
   key = uid(),
   auth = token,
+  dev = device,
 ) {
   let o = ops[op],
     j = o.requestBody?.content["application/json"],
@@ -99,7 +159,7 @@ async function call(
   let path = o.path.replace("{tripId}", trip).replace(/\{\w+\}/, id);
   if (!body && Object.keys(patch).length)
     path += "?" + new URLSearchParams(patch);
-  let owner = o["x-access"] === "免登录" || op === "logout" ? device : user;
+  let owner = o["x-access"] === "免登录" || op === "logout" ? dev : user;
   keys.push(
     sha(
       JSON.stringify({
@@ -118,7 +178,7 @@ async function call(
       headers: {
         "X-Client": "local-1",
         "X-Request-Id": uid(),
-        "X-Device-Id": device,
+        "X-Device-Id": dev,
         "Idempotency-Key": key,
         Authorization: "Bearer " + auth,
         "Content-Type": "application/json",
@@ -256,7 +316,235 @@ async function run() {
   await call("logout");
   await call("me", {}, "", 10401);
   await call("refresh", { refreshToken: rotated.refreshToken }, "", 40003);
-  assert.equal(passed.size, 52);
+  // 14.2 / 14.3 正式账号登录：本地固定验证码 123456
+  const digits = BigInt("0x" + sha(uid()).slice(0, 15))
+    .toString()
+    .padStart(19, "0");
+  loginPhone = "+86" + digits.slice(-11);
+  const loginDevice = uid(),
+    otherLoginDevice = uid();
+  loginDevices.push(loginDevice, otherLoginDevice);
+  const consent = {
+    termsVersion: "terms-v1",
+    privacyVersion: "privacy-v1",
+    decision: "confirmed",
+  };
+  let sendKey = uid();
+  let sent = await call(
+    "sendCode",
+    { phone: loginPhone, purpose: "login" },
+    "",
+    0,
+    sendKey,
+    "unused",
+    loginDevice,
+  );
+  assert.ok(sent.challengeId && sent.retryAfterSec >= 1);
+  assert.ok(sent.expireAt > Date.now() / 1000);
+  // 同键重试返回同一流水；紧接着换键重发触发 60 秒冷却
+  assert.equal(
+    (
+      await call(
+        "sendCode",
+        { phone: loginPhone, purpose: "login" },
+        "",
+        0,
+        sendKey,
+        "unused",
+        loginDevice,
+      )
+    ).challengeId,
+    sent.challengeId,
+  );
+  await call(
+    "sendCode",
+    { phone: loginPhone, purpose: "login" },
+    "",
+    10003,
+    uid(),
+    "unused",
+    loginDevice,
+  );
+  await call(
+    "sendCode",
+    { phone: "13800138000", purpose: "login" },
+    "",
+    10001,
+    uid(),
+    "unused",
+    loginDevice,
+  );
+  await call(
+    "sendCode",
+    { phone: loginPhone, purpose: "delete_account" },
+    "",
+    0,
+    uid(),
+    "unused",
+    loginDevice,
+  );
+  // 错误验证码不消费流水；旧协议版本返回 40002 且不消费
+  await call(
+    "verifyLogin",
+    { challengeId: sent.challengeId, code: "000000", consent },
+    "",
+    40001,
+    uid(),
+    "unused",
+    loginDevice,
+  );
+  await call(
+    "verifyLogin",
+    {
+      challengeId: sent.challengeId,
+      code: "123456",
+      consent: { ...consent, termsVersion: "terms-v0" },
+    },
+    "",
+    40002,
+    uid(),
+    "unused",
+    loginDevice,
+  );
+  let loginKey = uid();
+  let loginPatch = {
+    challengeId: sent.challengeId,
+    code: "123456",
+    consent,
+  };
+  let firstLogin = await call(
+    "verifyLogin",
+    loginPatch,
+    "",
+    0,
+    loginKey,
+    "unused",
+    loginDevice,
+  );
+  assert.equal(firstLogin.role, "user");
+  assert.equal(firstLogin.isNew, true);
+  assert.ok(firstLogin.refreshToken);
+  assert.equal(firstLogin.accessToken.split(".").length, 3);
+  loginAccounts.push(firstLogin.accountId);
+  // 同键重放返回同一会话；换键再次使用已消费流水失败
+  assert.equal(
+    (
+      await call(
+        "verifyLogin",
+        loginPatch,
+        "",
+        0,
+        loginKey,
+        "unused",
+        loginDevice,
+      )
+    ).accessToken,
+    firstLogin.accessToken,
+  );
+  await call(
+    "verifyLogin",
+    loginPatch,
+    "",
+    40001,
+    uid(),
+    "unused",
+    loginDevice,
+  );
+  let loginMe = await call(
+    "me",
+    {},
+    "",
+    0,
+    uid(),
+    firstLogin.accessToken,
+    loginDevice,
+  );
+  assert.equal(loginMe.accountId, firstLogin.accountId);
+  assert.equal(loginMe.termsVersion, "terms-v1");
+  assert.equal(loginMe.version, 1);
+  // 回拨测试流水创建时间，避开冷却后在同一手机号上二次登录
+  sql(
+    "update tj_challenge set created_at=created_at-61 where phone='" +
+      loginPhone +
+      "' and purpose='login';\n",
+  );
+  let sent2 = await call(
+    "sendCode",
+    { phone: loginPhone, purpose: "login" },
+    "",
+    0,
+    uid(),
+    "unused",
+    otherLoginDevice,
+  );
+  let secondLogin = await call(
+    "verifyLogin",
+    { challengeId: sent2.challengeId, code: "123456", consent },
+    "",
+    0,
+    uid(),
+    "unused",
+    otherLoginDevice,
+  );
+  assert.equal(secondLogin.accountId, firstLogin.accountId);
+  assert.equal(secondLogin.isNew, false);
+  await call(
+    "me",
+    {},
+    "",
+    0,
+    uid(),
+    secondLogin.accessToken,
+    otherLoginDevice,
+  );
+  // 第二设备退出不影响第一设备；第一设备刷新后旧令牌失效
+  await call(
+    "logout",
+    {},
+    "",
+    0,
+    uid(),
+    secondLogin.accessToken,
+    otherLoginDevice,
+  );
+  await call(
+    "me",
+    {},
+    "",
+    10401,
+    uid(),
+    secondLogin.accessToken,
+    otherLoginDevice,
+  );
+  await call(
+    "me",
+    {},
+    "",
+    0,
+    uid(),
+    firstLogin.accessToken,
+    loginDevice,
+  );
+  let loginRotated = await call(
+    "refresh",
+    { refreshToken: firstLogin.refreshToken },
+    "",
+    0,
+    uid(),
+    "unused",
+    loginDevice,
+  );
+  await call(
+    "me",
+    {},
+    "",
+    10401,
+    uid(),
+    firstLogin.accessToken,
+    loginDevice,
+  );
+  await call("me", {}, "", 0, uid(), loginRotated.accessToken, loginDevice);
+  assert.equal(passed.size, 54);
 }
 run()
   .finally(() => {
@@ -267,25 +555,45 @@ run()
         .matchAll(/CREATE TABLE IF NOT EXISTS (tj_\w+) \(/g),
     ]
       .map((x) => x[1])
-      .filter((x) => !["tj_session", "tj_idempotency"].includes(x));
+      .filter(
+        (x) =>
+          !["tj_session", "tj_idempotency", "tj_account", "tj_challenge"].includes(
+            x,
+          ),
+      );
+    const owners = [user, other, guest, ...loginAccounts]
+      .filter(Boolean)
+      .map((x) => "'" + x + "'")
+      .join(",");
+    const devices = [device, ...loginDevices]
+      .filter(Boolean)
+      .map((x) => "'" + x + "'")
+      .join(",");
     sql(
       tables
         .map(
           (t) =>
             "delete from " +
             t +
-            " where owner_id in ('" +
-            user +
-            "','" +
-            other +
-            "','" +
-            guest +
-            "');",
+            " where owner_id in (" +
+            owners +
+            ");",
         )
         .join("") +
-        "delete from tj_session where device='" +
-        device +
-        "';delete from tj_idempotency where key_hash in ('" +
+        "delete from tj_session where device in (" +
+        devices +
+        ");" +
+        (loginPhone
+          ? "delete from tj_account where phone='" +
+            loginPhone +
+            "';delete from tj_challenge where phone='" +
+            loginPhone +
+            "';"
+          : "") +
+        "delete from tj_challenge where device in (" +
+        devices +
+        ");" +
+        "delete from tj_idempotency where key_hash in ('" +
         keys.join("','") +
         "');",
     );

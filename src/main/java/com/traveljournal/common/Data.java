@@ -64,9 +64,15 @@ public class Data {
   public static class Fault extends RuntimeException {
 
     public final int code;
+    public final Integer retryAfter;
 
     public Fault(int code) {
+      this(code, null);
+    }
+
+    public Fault(int code, Integer retryAfter) {
       this.code = code;
+      this.retryAfter = retryAfter;
     }
   }
 

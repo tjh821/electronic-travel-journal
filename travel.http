@@ -37,3 +37,27 @@ Authorization: Bearer {{access}}
 X-Client: idea-1
 X-Request-Id: {{$uuid}}
 X-Device-Id: idea-local
+
+### 申请登录验证码（本地固定码 123456；60 秒内重复申请返回 10003）
+POST {{base}}/auth/challenges
+X-Client: idea-1
+X-Request-Id: {{$uuid}}
+X-Device-Id: idea-local
+Idempotency-Key: {{$uuid}}
+Content-Type: application/json
+
+{"phone":"+8613800138000","purpose":"login"}
+
+> {% client.global.set("challengeId", response.body.data.challengeId); %}
+
+### 验证码登录（正式账号；成功后 access 可用于上方「我的资料」等请求）
+POST {{base}}/auth/sessions
+X-Client: idea-1
+X-Request-Id: {{$uuid}}
+X-Device-Id: idea-local
+Idempotency-Key: {{$uuid}}
+Content-Type: application/json
+
+{"challengeId":"{{challengeId}}","code":"123456","consent":{"termsVersion":"terms-v1","privacyVersion":"privacy-v1","decision":"confirmed"}}
+
+> {% client.global.set("access", response.body.data.accessToken); %}

@@ -206,7 +206,8 @@ public class Api {
       c.body = (ObjectNode) body;
     } else check(body == null, 10001);
     boolean write = rule.path("write").asBoolean();
-    boolean issuesTokens = op.equals("guest") || op.equals("refresh");
+    boolean issuesTokens =
+      op.equals("guest") || op.equals("refresh") || op.equals("verifyLogin");
     var auth = Optional.ofNullable(r.getHeader("Authorization")).orElse("");
     String raw = auth.startsWith("Bearer ") ? auth.substring(7) : "";
     c.token = hash(raw);
