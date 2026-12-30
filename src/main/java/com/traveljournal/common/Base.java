@@ -131,4 +131,25 @@ public abstract class Base {
   protected void invalidate(String t) {
     c.db.documents("draft").removeTrip(c.user, t);
   }
+
+  /** Creates a durable queued task; background workers pick it up within ~1s. */
+  protected ObjectNode enqueue(String taskType, String tripKey, ObjectNode input) {
+    String k = id();
+    var task = obj(
+      "taskId", k, "tripId", tripKey, "taskType", taskType, "status", "queued",
+      "progress", 0, "errorCode", null, "errorMessage", null, "retryAfterSec", 2,
+      "result", null, "input", input,
+      "createdAt", now(), "updatedAt", now()
+    );
+    c.put("task", k, tripKey, task);
+    return task;
+  }
+
+  protected ObjectNode taskAck(ObjectNode task) {
+    return obj(
+      "taskId", task.path("taskId").asText(),
+      "taskType", task.path("taskType").asText(),
+      "status", task.path("status").asText()
+    );
+  }
 }

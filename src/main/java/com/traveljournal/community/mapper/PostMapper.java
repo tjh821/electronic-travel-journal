@@ -30,4 +30,31 @@ public interface PostMapper extends DocumentMapper<PostEntity> {
     """
   )
   int updatePublic(@Param("id") String id, @Param("body") String body);
+
+  @Select(
+    """
+    SELECT body FROM tj_post WHERE deleted=0
+      AND body->>'$.visibility'='public' AND body->>'$.status'='published'
+    """
+  )
+  java.util.List<String> listPublicPosts();
+
+  @Select(
+    """
+    SELECT body FROM tj_post WHERE entity_id=#{id} AND deleted=0
+      AND body->>'$.visibility'='public' AND body->>'$.status'='published'
+    LIMIT 1
+    """
+  )
+  String findPublicBody(@Param("id") String id);
+
+  /** Immediately withdraw every public snapshot owned by an account. */
+  @Update(
+    """
+    UPDATE tj_post SET body=JSON_SET(body,
+      '$.visibility','private','$.status','private','$.updatedAt',#{now})
+    WHERE owner_id=#{owner} AND deleted=0
+    """
+  )
+  int revokePublicByOwner(@Param("owner") String owner, @Param("now") long now);
 }

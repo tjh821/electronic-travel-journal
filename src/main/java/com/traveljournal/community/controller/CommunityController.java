@@ -60,4 +60,40 @@ public class CommunityController {
       new CommunityService(c).flagPost()
     );
   }
+
+  /** 22.1 公开或撤回作品 */
+  @RequestMapping(path = "/community/publication", method = RequestMethod.PUT)
+  public Object publish(
+    HttpServletRequest request,
+    @PathVariable Map<String, String> path,
+    @RequestBody(required = false) JsonNode body
+  ) {
+    return api.execute("publish", request, path, body, c ->
+      new CommunityService(c).publish()
+    );
+  }
+
+  /** 22.3 公开信息流 */
+  @RequestMapping(path = "/community/posts", method = RequestMethod.GET)
+  public Object feed(
+    HttpServletRequest request,
+    @PathVariable Map<String, String> path,
+    @RequestBody(required = false) JsonNode body
+  ) {
+    return api.execute("feed", request, path, body, c ->
+      new CommunityService(c).feed()
+    );
+  }
+
+  /** 22.4 公开作品详情 */
+  @RequestMapping(path = "/community/posts/{postId}", method = RequestMethod.GET)
+  public Object postDetail(
+    HttpServletRequest request,
+    @PathVariable Map<String, String> path,
+    @RequestBody(required = false) JsonNode body
+  ) {
+    return api.execute("postDetail", request, path, body, c ->
+      new CommunityService(c).postDetail()
+    );
+  }
 }

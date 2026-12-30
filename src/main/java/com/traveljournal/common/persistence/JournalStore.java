@@ -1,7 +1,10 @@
 package com.traveljournal.common.persistence;
 
 import com.traveljournal.community.mapper.PostMapper;
+import com.traveljournal.community.mapper.PublicationMapper;
+import com.traveljournal.community.mapper.ReactionMapper;
 import com.traveljournal.user.mapper.ProfileMapper;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 
@@ -11,15 +14,21 @@ public class JournalStore {
   private final Map<String, DocumentMapper<?>> mappers;
   private final ProfileMapper profiles;
   private final PostMapper posts;
+  private final PublicationMapper publications;
+  private final ReactionMapper reactions;
 
   public JournalStore(
     Map<String, DocumentMapper<?>> mappers,
     ProfileMapper profiles,
-    PostMapper posts
+    PostMapper posts,
+    PublicationMapper publications,
+    ReactionMapper reactions
   ) {
     this.mappers = Map.copyOf(mappers);
     this.profiles = profiles;
     this.posts = posts;
+    this.publications = publications;
+    this.reactions = reactions;
   }
 
   public DocumentMapper<?> documents(String name) {
@@ -36,5 +45,13 @@ public class JournalStore {
 
   public PostMapper posts() {
     return posts;
+  }
+
+  public PublicationMapper publications() {
+    return publications;
+  }
+
+  public List<String> favoritePostIds(String viewer) {
+    return reactions.favoritePostIds(viewer);
   }
 }

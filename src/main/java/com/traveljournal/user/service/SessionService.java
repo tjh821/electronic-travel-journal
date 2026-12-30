@@ -91,4 +91,9 @@ public class SessionService {
   public void revoke(String accessHash) {
     sessions.deleteById(accessHash);
   }
+
+  /** Account erasure revokes every device's access and refresh session immediately. */
+  public void revokeAccount(String account) {
+    sessions.deleteByAccount(account);
+  }
 }

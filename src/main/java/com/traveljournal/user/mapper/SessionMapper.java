@@ -38,4 +38,7 @@ public interface SessionMapper extends BaseMapper<SessionEntity> {
     """
   )
   int purgeExpired(@Param("now") long now);
+
+  @Delete("DELETE FROM tj_session WHERE account_id=#{account}")
+  int deleteByAccount(@Param("account") String account);
 }

@@ -44,6 +44,24 @@ public interface ChallengeMapper extends BaseMapper<ChallengeEntity> {
     @Param("maxAttempts") int maxAttempts
   );
 
+  /** Same one-time rule for a specific sensitive-operation purpose. */
+  @Update(
+    """
+    UPDATE tj_challenge SET consumed_at=#{now}
+    WHERE challenge_id=#{id} AND purpose=#{purpose}
+      AND consumed_at IS NULL AND expires>#{now} AND attempts<#{maxAttempts}
+    """
+  )
+  int consumeForPurpose(
+    @Param("id") String id,
+    @Param("purpose") String purpose,
+    @Param("now") long now,
+    @Param("maxAttempts") int maxAttempts
+  );
+
+  @Delete("DELETE FROM tj_challenge WHERE phone=#{phone}")
+  int deleteByPhone(@Param("phone") String phone);
+
   @Update(
     """
     UPDATE tj_challenge SET attempts=attempts+1

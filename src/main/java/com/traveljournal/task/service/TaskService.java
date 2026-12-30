@@ -23,7 +23,7 @@ public class TaskService extends Base {
       Set.of("queued", "running").contains(t.path("status").asText()),
       60004
     );
-    return c.put(
+    var saved = c.put(
       "task",
       p("id"),
       t.path("tripId").asText(),
@@ -35,6 +35,15 @@ public class TaskService extends Base {
         .putNull("result")
         .put("updatedAt", now())
     );
+    if (Set.of("plan", "replan").contains(t.path("taskType").asText())) {
+      var tripRow = c.find("trip", t.path("tripId").asText());
+      if (tripRow != null && p("id").equals(tripRow.path("activeTaskId").asText())) {
+        tripRow.putNull("activeTaskId");
+        tripRow.put("updatedAt", now());
+        c.put("trip", tripRow.path("tripId").asText(), tripRow.path("tripId").asText(), tripRow);
+      }
+    }
+    return saved;
   }
 
   public Object recentTasks() {

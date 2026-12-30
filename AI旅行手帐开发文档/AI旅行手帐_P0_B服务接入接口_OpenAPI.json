@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "AI旅行手帐 P0 · B 服务接入接口",
-    "version": "2.1.0",
-    "description": "仅含 PRD 第一版 P0。沿用 V2.0 业务路径及 v1 请求头。请将 .invalid 地址替换为联调地址。A、B 两组使用同一套登录态和公共结构。"
+    "version": "2.2.0",
+    "description": "AI旅行手帐 P0 B 服务接入接口（B1–B6）。已在 2.1.0 基础上增补相册导出 13.1–13.3、Export 系列 schema，并同步真实生图 provider 路由（Seedream-5.5 默认、MiniMax 可选）。社区发布当前实现为直接 published（未接人工审核队列）。请将 .invalid 地址替换为联调地址，A、B 两组使用同一套登录态和公共结构。"
   },
   "servers": [
     {
@@ -40,6 +40,10 @@
     {
       "name": "B6 完整手帐社区",
       "description": "完整手帐社区"
+    },
+    {
+      "name": "B6 相册导出",
+      "description": "相册导出（扩展接口）"
     }
   ],
   "paths": {
@@ -10244,6 +10248,920 @@
         "x-dependency": "中文渲染、归档与私有存储"
       }
     },
+    "/album-exports": {
+      "post": {
+        "tags": [
+          "B6 相册导出"
+        ],
+        "summary": "13.1 创建相册导出任务",
+        "operationId": "startAlbumExport",
+        "description": "保存当前旅行手帐版本快照并异步导出相册图片。\n\n校验手帐存在（70007）、版本一致（70002）且内容不为空（70003）。普通手帐输出一张 image/png；内容过长时按内容块边界自动分页，单页宽 1080、高不超过 2400。\n\n创建后继续编辑手帐不影响本次快照；通过 13.2 轮询状态并按 files 顺序下载。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/X-Request-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-Client"
+          },
+          {
+            "$ref": "#/components/parameters/X-Device-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-API-Version"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功，异步任务须检查 status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId",
+                    "timestamp"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int32",
+                      "enum": [
+                        0
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ExportAck"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒"
+                    }
+                  }
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 0,
+                      "message": "success",
+                      "data": {
+                        "exportId": "task_album_01",
+                        "status": "queued"
+                      },
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求失败 · 10001 参数格式、枚举或条件不合法 · 10002 缺少必填参数 · 70003 导出参数有误",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10001": {
+                    "value": {
+                      "code": 10001,
+                      "message": "参数格式、枚举或条件不合法",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E10002": {
+                    "value": {
+                      "code": 10002,
+                      "message": "缺少必填参数",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E70003": {
+                    "value": {
+                      "code": 70003,
+                      "message": "导出参数有误",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求失败 · 10401 登录缺失或失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10401": {
+                    "value": {
+                      "code": 10401,
+                      "message": "登录缺失或失效",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求失败 · 10403 无权访问该接口",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10403": {
+                    "value": {
+                      "code": 10403,
+                      "message": "无权访问该接口",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求失败 · 10404 资源或路由不存在 · 70007 手帐不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10404": {
+                    "value": {
+                      "code": 10404,
+                      "message": "资源或路由不存在",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E70007": {
+                    "value": {
+                      "code": 70007,
+                      "message": "手帐不存在",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求失败 · 10004 幂等键已用于不同请求 · 70002 手帐版本冲突",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10004": {
+                    "value": {
+                      "code": 10004,
+                      "message": "幂等键已用于不同请求",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E70002": {
+                    "value": {
+                      "code": 70002,
+                      "message": "手帐版本冲突",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求失败 · 10003 请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10003": {
+                    "value": {
+                      "code": 10003,
+                      "message": "请求过于频繁",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "请求失败 · 10500 服务内部异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10500": {
+                    "value": {
+                      "code": 10500,
+                      "message": "服务内部异常",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "请求失败 · 10503 服务暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10503": {
+                    "value": {
+                      "code": 10503,
+                      "message": "服务暂不可用",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportInput"
+              },
+              "example": {
+                "journalId": "j_01",
+                "version": 1
+              }
+            }
+          }
+        },
+        "x-access": "正式用户令牌",
+        "x-delivery-group": "B6",
+        "x-frontend": "导出当前版本的相册；先保存手帐，再按对应版本生成。",
+        "x-backend": "校验手帐存在、版本一致且非空，保存当前版本快照并入队 album_png 异步导出任务。",
+        "x-acceptance": "返回 queued；生成多页 PNG 且可下载；后续编辑不影响本次导出快照。",
+        "x-dependency": "相册渲染与私有文件存储"
+      }
+    },
+    "/album-exports/{exportId}": {
+      "get": {
+        "tags": [
+          "B6 相册导出"
+        ],
+        "summary": "13.2 查询相册导出任务",
+        "operationId": "getAlbumExport",
+        "description": "按 exportId 查询相册导出进度与文件。成功时返回 files 数组，按顺序下载；每个文件包含 index、fileName、downloadUrl、expireAt、fileSize。\n\n下载地址过期后重新查询会签发新地址；文件已清理返回 70009。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/X-Request-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-Client"
+          },
+          {
+            "$ref": "#/components/parameters/X-Device-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-API-Version"
+          },
+          {
+            "in": "path",
+            "name": "exportId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "task_album_01",
+            "description": "相册导出任务 ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId",
+                    "timestamp"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int32",
+                      "enum": [
+                        0
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Export"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒"
+                    }
+                  }
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 0,
+                      "message": "success",
+                      "data": {
+                        "exportId": "task_album_01",
+                        "journalId": "j_01",
+                        "version": 1,
+                        "mimeType": "image/png",
+                        "status": "succeeded",
+                        "progress": 100,
+                        "errorCode": null,
+                        "errorMessage": null,
+                        "retryAfterSec": null,
+                        "files": [
+                          {
+                            "index": 1,
+                            "fileName": "洱海手帐-1.png",
+                            "downloadUrl": "https://api.example.invalid/media/exports/task_album_01/0?owner=idea_demo&token=signed-token&expires=1797814800",
+                            "expireAt": 1797814800,
+                            "fileSize": 184320
+                          }
+                        ]
+                      },
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求失败 · 10001 参数格式、枚举或条件不合法 · 10002 缺少必填参数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10001": {
+                    "value": {
+                      "code": 10001,
+                      "message": "参数格式、枚举或条件不合法",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E10002": {
+                    "value": {
+                      "code": 10002,
+                      "message": "缺少必填参数",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求失败 · 10401 登录缺失或失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10401": {
+                    "value": {
+                      "code": 10401,
+                      "message": "登录缺失或失效",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求失败 · 10403 无权访问该接口",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10403": {
+                    "value": {
+                      "code": 10403,
+                      "message": "无权访问该接口",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求失败 · 10404 资源或路由不存在 · 70008 导出任务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10404": {
+                    "value": {
+                      "code": 10404,
+                      "message": "资源或路由不存在",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E70008": {
+                    "value": {
+                      "code": 70008,
+                      "message": "导出任务不存在",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "请求失败 · 70009 导出文件已清理",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E70009": {
+                    "value": {
+                      "code": 70009,
+                      "message": "导出文件已清理",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求失败 · 10003 请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10003": {
+                    "value": {
+                      "code": 10003,
+                      "message": "请求过于频繁",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "请求失败 · 10500 服务内部异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10500": {
+                    "value": {
+                      "code": 10500,
+                      "message": "服务内部异常",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "请求失败 · 10503 服务暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10503": {
+                    "value": {
+                      "code": 10503,
+                      "message": "服务暂不可用",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-access": "正式用户令牌",
+        "x-delivery-group": "B6",
+        "x-frontend": "轮询相册导出任务；成功后按 files 顺序下载。",
+        "x-backend": "返回统一 Export 结构；成功时校验文件存在，过期后重签 1 小时有效的受控下载地址；文件已清理返回 70009。",
+        "x-acceptance": "导出中/失败/取消时 files 为空；成功时至少一个 PNG 文件且可下载；过期重新查询可重签。",
+        "x-dependency": "相册渲染与受控媒体下载"
+      }
+    },
+    "/album-exports/{exportId}/cancel": {
+      "post": {
+        "tags": [
+          "B6 相册导出"
+        ],
+        "summary": "13.3 取消相册导出任务",
+        "operationId": "cancelAlbumExport",
+        "description": "取消 queued 或 running 的相册导出任务。已取消任务可重复调用并返回同一取消结果；其他终态任务返回 70010。\n\n取消后 status=cancelled、errorCode=70011、errorMessage=任务已取消、files 为空；取消不改变手帐或设备相册。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/X-Request-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-Client"
+          },
+          {
+            "$ref": "#/components/parameters/X-Device-Id"
+          },
+          {
+            "$ref": "#/components/parameters/X-API-Version"
+          },
+          {
+            "$ref": "#/components/parameters/Idempotency-Key"
+          },
+          {
+            "in": "path",
+            "name": "exportId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "example": "task_album_01",
+            "description": "相册导出任务 ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "请求成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "traceId",
+                    "timestamp"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "format": "int32",
+                      "enum": [
+                        0
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Export"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    },
+                    "timestamp": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix 秒"
+                    }
+                  }
+                },
+                "examples": {
+                  "success": {
+                    "summary": "成功",
+                    "value": {
+                      "code": 0,
+                      "message": "success",
+                      "data": {
+                        "exportId": "task_album_01",
+                        "journalId": "j_01",
+                        "version": 1,
+                        "mimeType": "image/png",
+                        "status": "cancelled",
+                        "progress": 0,
+                        "errorCode": 70011,
+                        "errorMessage": "任务已取消",
+                        "retryAfterSec": null,
+                        "files": []
+                      },
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求失败 · 10001 参数格式、枚举或条件不合法 · 10002 缺少必填参数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10001": {
+                    "value": {
+                      "code": 10001,
+                      "message": "参数格式、枚举或条件不合法",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E10002": {
+                    "value": {
+                      "code": 10002,
+                      "message": "缺少必填参数",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "请求失败 · 10401 登录缺失或失效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10401": {
+                    "value": {
+                      "code": 10401,
+                      "message": "登录缺失或失效",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "请求失败 · 10403 无权访问该接口",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10403": {
+                    "value": {
+                      "code": 10403,
+                      "message": "无权访问该接口",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "请求失败 · 10404 资源或路由不存在 · 70008 导出任务不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10404": {
+                    "value": {
+                      "code": 10404,
+                      "message": "资源或路由不存在",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E70008": {
+                    "value": {
+                      "code": 70008,
+                      "message": "导出任务不存在",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "请求失败 · 10004 幂等键已用于不同请求 · 70010 导出已结束",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10004": {
+                    "value": {
+                      "code": 10004,
+                      "message": "幂等键已用于不同请求",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  },
+                  "E70010": {
+                    "value": {
+                      "code": 70010,
+                      "message": "导出已结束",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "请求失败 · 10003 请求过于频繁",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10003": {
+                    "value": {
+                      "code": 10003,
+                      "message": "请求过于频繁",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "请求失败 · 10500 服务内部异常",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10500": {
+                    "value": {
+                      "code": 10500,
+                      "message": "服务内部异常",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "请求失败 · 10503 服务暂不可用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "E10503": {
+                    "value": {
+                      "code": 10503,
+                      "message": "服务暂不可用",
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-access": "正式用户令牌",
+        "x-delivery-group": "B6",
+        "x-frontend": "取消正在排队或生成中的相册导出任务。",
+        "x-backend": "仅 queued/running 可取消，更新同一 package 任务为 cancelled 并保留取消终态；不存在或不是相册任务返回 70008，其他终态返回 70010。",
+        "x-acceptance": "queued/running 取消后返回 status=cancelled、errorCode=70011、files=[]；重复取消幂等；已成功任务取消返回 70010。",
+        "x-dependency": "任务调度与取消"
+      }
+    },
     "/community/publication": {
       "put": {
         "tags": [
@@ -10251,7 +11169,7 @@
         ],
         "summary": "22.1 公开手帐或撤回公开",
         "operationId": "publish",
-        "description": "完成依赖 公开快照与审核流程\n\n展示将公开的范围，主动确认后提交。撤回传 private。\n\n公开时生成脱敏快照并等待审核。撤回应立即停止分发并阻止旧审核回写。\n\n验收时检查 未通过审核不进信息流；撤回后详情不可访问。",
+        "description": "公开时保存当前版本快照；当前实现未接入人工审核队列，公开发布成功即为 published 并直接进入信息流。\n\n同一版本重复发布幂等并返回同一 postId；显式发布已编辑的新版本会生成新 postId，旧快照及旧公开链接立即失效。撤回传 private，立即从信息流、详情与公开媒体下架，重复撤回幂等。\n\n验收：公开发布后立即可见；作者后续编辑不改变已发布快照；撤回后详情返回 71003 且封面、公开媒体不可访问。",
         "parameters": [
           {
             "$ref": "#/components/parameters/X-Request-Id"
@@ -10315,7 +11233,7 @@
                       "message": "success",
                       "data": {
                         "postId": "post_01",
-                        "status": "reviewing"
+                        "status": "published"
                       },
                       "traceId": "req_7b12",
                       "timestamp": 1797811200
@@ -10407,7 +11325,7 @@
             }
           },
           "404": {
-            "description": "请求失败 · 10404 资源或路由不存在",
+            "description": "请求失败 · 10404 资源或路由不存在 · 70007 手帐不存在",
             "content": {
               "application/json": {
                 "schema": {
@@ -10427,9 +11345,9 @@
                     "value": {
                       "code": 70007,
                       "message": "手帐不存在",
-                      "traceId": "req_demo",
-                      "timestamp": 1797811200,
-                      "data": null
+                      "data": null,
+                      "traceId": "req_7b12",
+                      "timestamp": 1797811200
                     }
                   }
                 }
@@ -10589,9 +11507,9 @@
         "x-access": "正式用户令牌",
         "x-delivery-group": "B6",
         "x-frontend": "展示将公开的范围，主动确认后提交。撤回传 private。",
-        "x-backend": "公开时生成脱敏快照并等待审核。撤回应立即停止分发并阻止旧审核回写。",
-        "x-acceptance": "未通过审核不进信息流；撤回后详情不可访问。",
-        "x-dependency": "公开快照与审核流程"
+        "x-backend": "校验版本并保存已发布快照；当前未接人工审核，公开发布直接置为 published；撤回立即下架旧快照；同版本重复发布保持幂等。",
+        "x-acceptance": "公开发布后立即可在信息流和详情看到；同版本重发返回同一 postId；编辑原手帐不改旧快照；撤回后详情返回 71003 且封面与公开媒体失效。",
+        "x-dependency": "公开快照与内容序列化（当前未接人工审核队列）"
       }
     },
     "/community/posts": {
@@ -10601,7 +11519,7 @@
         ],
         "summary": "22.3 查询完整手帐信息流",
         "operationId": "feed",
-        "description": "完成依赖 公开内容与封面服务\n\n推荐、最新、收藏按页加载。游客不能查看个人收藏。\n\n仅查询已公开快照，返回封面和当前用户互动状态。\n\n验收时检查 私密及审核中内容均不出现，空库正常返回空页。",
+        "description": "推荐、最新、收藏按页加载（默认 recommended，兼容单数别名 recommend）。游客只能浏览推荐/最新，游客传 favorites 返回 40005。\n\n仅查询已公开且 status=published 的快照，返回封面和当前访问者的互动状态；支持 UserToken 或 GuestToken。\n\n验收：私密、已撤回或未发布内容均不出现，空库正常返回空页。",
         "parameters": [
           {
             "$ref": "#/components/parameters/X-Request-Id"
@@ -10651,10 +11569,11 @@
               "enum": [
                 "recommended",
                 "latest",
-                "favorites"
+                "favorites",
+                "recommend"
               ]
             },
-            "description": "默认推荐",
+            "description": "排序：recommended 推荐（默认；兼容前端历史单数别名 recommend）、latest 最新、favorites 我的收藏（仅正式用户）",
             "example": "latest"
           }
         ],
@@ -10919,7 +11838,7 @@
         "x-delivery-group": "B6",
         "x-frontend": "推荐、最新、收藏按页加载。游客不能查看个人收藏。",
         "x-backend": "仅查询已公开快照，返回封面和当前用户互动状态。",
-        "x-acceptance": "私密及审核中内容均不出现，空库正常返回空页。",
+        "x-acceptance": "私密、已撤回或非 published 内容均不出现，空库正常返回空页；游客可按推荐/最新浏览，传 favorites 返回 40005。",
         "x-dependency": "公开内容与封面服务"
       }
     },
@@ -10930,7 +11849,7 @@
         ],
         "summary": "22.4 查看与分享完整手帐",
         "operationId": "postDetail",
-        "description": "完成依赖 公开媒体分发\n\n按完整作品渲染，使用公开预览地址，不访问作者私有素材。\n\n检查可见性，按顺序返回安全内容块及有效期。\n\n验收时检查 作者撤回后返回 71003，分享链接也应失效。",
+        "description": "按完整作品返回已公开快照，使用公开预览/封面地址，不访问作者私有素材。\n\n检查可见性，按顺序返回安全内容块及有效期；仅 published 且未撤回作品可读，否则返回 71003。支持 UserToken 或 GuestToken。\n\n验收：作者撤回后返回 71003，分享链接及公开媒体地址一并失效。",
         "parameters": [
           {
             "$ref": "#/components/parameters/X-Request-Id"
@@ -11234,7 +12153,7 @@
         "x-access": "用户或游客令牌",
         "x-delivery-group": "B6",
         "x-frontend": "按完整作品渲染，使用公开预览地址，不访问作者私有素材。",
-        "x-backend": "检查可见性，按顺序返回安全内容块及有效期。",
+        "x-backend": "只读已公开且 published 的作品快照；按白名单输出安全内容块、公开媒体短期地址与 shareUrl，不访问作者私有素材。",
         "x-acceptance": "作者撤回后返回 71003，分享链接也应失效。",
         "x-dependency": "公开媒体分发"
       }
@@ -12849,11 +13768,11 @@
           "provider": {
             "type": "string",
             "enum": [
-              "doubao",
-              "gemini",
-              "openai_image2"
+              "seedream",
+              "minimax",
+              "doubao"
             ],
-            "description": "候选服务别名，只启用实际配置的服务；默认由后端路由"
+            "description": "候选服务别名，只启用实际配置的服务；默认 Seedream-5.5（seedream），可传 minimax"
           }
         },
         "oneOf": [
@@ -15013,6 +15932,173 @@
           "includeArchive": {
             "type": "boolean",
             "description": "是否另附音视频档案包"
+          }
+        }
+      },
+      "ExportInput": {
+        "title": "相册导出请求",
+        "type": "object",
+        "required": [
+          "journalId",
+          "version"
+        ],
+        "properties": {
+          "journalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "手帐 ID"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "description": "待导出手帐的当前版本"
+          }
+        }
+      },
+      "ExportAck": {
+        "title": "相册导出任务回执",
+        "type": "object",
+        "required": [
+          "exportId",
+          "status"
+        ],
+        "properties": {
+          "exportId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "timeout",
+              "cancelled"
+            ]
+          }
+        }
+      },
+      "ExportFile": {
+        "title": "相册导出图片文件",
+        "type": "object",
+        "required": [
+          "index",
+          "fileName",
+          "downloadUrl",
+          "expireAt",
+          "fileSize"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "description": "从 1 起的内容顺序"
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "含序号与扩展名的文件名"
+          },
+          "downloadUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "短期下载地址"
+          },
+          "expireAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "下载地址到期时间"
+          },
+          "fileSize": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        }
+      },
+      "Export": {
+        "title": "相册导出任务",
+        "type": "object",
+        "required": [
+          "exportId",
+          "journalId",
+          "version",
+          "mimeType",
+          "status",
+          "progress",
+          "errorCode",
+          "errorMessage",
+          "retryAfterSec",
+          "files"
+        ],
+        "properties": {
+          "exportId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "journalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/png"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "timeout",
+              "cancelled"
+            ]
+          },
+          "progress": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "百分比，仅成功为 100"
+          },
+          "errorCode": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true,
+            "description": "失败/超时/取消时的业务码"
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "retryAfterSec": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "nullable": true
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportFile"
+            },
+            "description": "成功时按顺序返回，其他状态为空数组"
           }
         }
       }

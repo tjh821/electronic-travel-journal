@@ -15,6 +15,7 @@ public class Data {
   public static final ObjectMapper JSON = new ObjectMapper();
   public final JournalStore db;
   public String user = "",
+    role = "",
     device,
     token;
   public ObjectNode body = obj();

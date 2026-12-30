@@ -78,4 +78,19 @@ public class AssistantController {
       new AssistantService(c).removeRecord()
     );
   }
+
+  /** 16.3 补充信息或确认指令 */
+  @RequestMapping(
+    path = "/assistant/commands/{commandId}/decision",
+    method = RequestMethod.POST
+  )
+  public Object answerCommand(
+    HttpServletRequest request,
+    @PathVariable Map<String, String> path,
+    @RequestBody(required = false) JsonNode body
+  ) {
+    return api.execute("answerCommand", request, path, body, c ->
+      new AssistantService(c).answerCommand()
+    );
+  }
 }

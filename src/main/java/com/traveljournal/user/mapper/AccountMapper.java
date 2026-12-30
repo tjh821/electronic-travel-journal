@@ -21,4 +21,12 @@ public interface AccountMapper extends BaseMapper<AccountEntity> {
     """
   )
   AccountEntity lockByPhone(@Param("phone") String phone);
+
+  @Select(
+    """
+    SELECT account_id, phone, created_at FROM tj_account
+    WHERE account_id=#{accountId}
+    """
+  )
+  AccountEntity findById(@Param("accountId") String accountId);
 }

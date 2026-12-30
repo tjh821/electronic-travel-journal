@@ -296,9 +296,41 @@ CREATE TABLE IF NOT EXISTS tj_account (
  UNIQUE KEY uk_account_phone(phone)
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS tj_challenge (
- challenge_id VARCHAR(128) PRIMARY KEY, phone VARCHAR(32) NOT NULL, purpose VARCHAR(24) NOT NULL,
- code_hash CHAR(64) NOT NULL, device VARCHAR(128) NOT NULL, expires BIGINT NOT NULL,
- consumed_at BIGINT, attempts INT NOT NULL DEFAULT 0, created_at BIGINT NOT NULL,
- KEY ix_challenge_phone(phone,purpose,created_at),
- KEY ix_challenge_device(device,purpose,created_at)
+  challenge_id VARCHAR(128) PRIMARY KEY, phone VARCHAR(32) NOT NULL, purpose VARCHAR(24) NOT NULL,
+  code_hash CHAR(64) NOT NULL, device VARCHAR(128) NOT NULL, expires BIGINT NOT NULL,
+  consumed_at BIGINT, attempts INT NOT NULL DEFAULT 0, created_at BIGINT NOT NULL,
+  KEY ix_challenge_phone(phone,purpose,created_at),
+  KEY ix_challenge_device(device,purpose,created_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS tj_command (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, entity_id VARCHAR(128) NOT NULL,
+ trip_id VARCHAR(128) NOT NULL, body JSON NOT NULL, deleted BOOLEAN NOT NULL DEFAULT FALSE,
+ updated_at TIMESTAMP(6) DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+ UNIQUE KEY uk_owner_entity(owner_id,entity_id), KEY ix_trip(owner_id,trip_id,deleted)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS tj_upload (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, entity_id VARCHAR(128) NOT NULL,
+ trip_id VARCHAR(128) NOT NULL, body JSON NOT NULL, deleted BOOLEAN NOT NULL DEFAULT FALSE,
+ updated_at TIMESTAMP(6) DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+ UNIQUE KEY uk_owner_entity(owner_id,entity_id), KEY ix_trip(owner_id,trip_id,deleted)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS tj_nav (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, entity_id VARCHAR(128) NOT NULL,
+ trip_id VARCHAR(128) NOT NULL, body JSON NOT NULL, deleted BOOLEAN NOT NULL DEFAULT FALSE,
+ updated_at TIMESTAMP(6) DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+ UNIQUE KEY uk_owner_entity(owner_id,entity_id), KEY ix_trip(owner_id,trip_id,deleted)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS tj_preview (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, entity_id VARCHAR(128) NOT NULL,
+ trip_id VARCHAR(128) NOT NULL, body JSON NOT NULL, deleted BOOLEAN NOT NULL DEFAULT FALSE,
+ updated_at TIMESTAMP(6) DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  UNIQUE KEY uk_owner_entity(owner_id,entity_id), KEY ix_trip(owner_id,trip_id,deleted)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS tj_account_deletion (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, owner_id VARCHAR(128) NOT NULL, entity_id VARCHAR(128) NOT NULL,
+ trip_id VARCHAR(128) NOT NULL, body JSON NOT NULL, deleted BOOLEAN NOT NULL DEFAULT FALSE,
+ updated_at TIMESTAMP(6) DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+ UNIQUE KEY uk_owner_entity(owner_id,entity_id), KEY ix_trip(owner_id,trip_id,deleted)
 ) ENGINE=InnoDB;

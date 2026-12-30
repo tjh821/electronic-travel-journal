@@ -11,6 +11,7 @@ import com.traveljournal.common.persistence.JournalStore;
 import com.traveljournal.common.security.SessionResponseCache;
 import com.traveljournal.user.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.function.Function;
 import org.springframework.stereotype.Service;
@@ -90,6 +91,17 @@ public class Api {
       .path(s.get("$ref").asText().split("/")[3]);
     if (v.isNull() && s.path("nullable").asBoolean()) return;
     for (var part : s.path("allOf")) validate(part, v);
+    if (s.has("oneOf")) {
+      boolean any = false;
+      for (var part : s.get("oneOf")) {
+        try {
+          validate(part, v);
+          any = true;
+          break;
+        } catch (Fault ignored) {}
+      }
+      check(any, 10001);
+    }
     if (s.has("enum")) check(
       JSON.convertValue(s.get("enum"), List.class).contains(v.asText()),
       10001
@@ -153,11 +165,21 @@ public class Api {
     return v;
   }
 
-  private void authenticate(Data c, String op, String raw) {
+  private void authenticate(
+    Data c,
+    String op,
+    String raw,
+    boolean guestAllowed,
+    boolean lockAccount
+  ) {
     var identity = sessions.authenticate(raw, c.device);
     c.user = identity.account();
+    c.role = identity.role();
+    if (guestAllowed) return;
     check(op.equals("logout") || "user".equals(identity.role()), 40005);
-    db.lockAccount(c.user);
+    // 只有写请求才需要账号行锁串行化；读请求（如轮询 GET /tasks/{id}）
+    // 不能等待后台任务持有的账号锁，否则会锁超时并返回 10500。
+    if (lockAccount) db.lockAccount(c.user);
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -191,6 +213,7 @@ public class Api {
         p.get("schema"),
         switch (type) {
           case "integer" -> IntNode.valueOf(Integer.parseInt(v));
+          case "number" -> DecimalNode.valueOf(new BigDecimal(v));
           case "boolean" -> {
             check(Set.of("true", "false").contains(v), 10001);
             yield BooleanNode.valueOf(Boolean.parseBoolean(v));
@@ -211,10 +234,11 @@ public class Api {
     var auth = Optional.ofNullable(r.getHeader("Authorization")).orElse("");
     String raw = auth.startsWith("Bearer ") ? auth.substring(7) : "";
     c.token = hash(raw);
+    boolean guestAllowed = "用户或游客令牌".equals(rule.path("access").asText());
     if (
       !op.equals("logout") && !"免登录".equals(rule.path("access").asText())
     ) {
-      authenticate(c, op, raw);
+      authenticate(c, op, raw, guestAllowed, write);
     }
     String key = null;
     if (write) {
@@ -251,7 +275,7 @@ public class Api {
         return response(0, cached, r);
       }
     }
-    if (op.equals("logout")) authenticate(c, op, raw);
+    if (op.equals("logout")) authenticate(c, op, raw, false, write);
 
     var data = action.apply(c);
     if (write) {

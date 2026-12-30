@@ -84,4 +84,28 @@ public class OrganizationController {
       new OrganizationService(c).sharePreview()
     );
   }
+
+  /** 17.1 按明确指令整理 */
+  @RequestMapping(path = "/trips/{tripId}/organizations", method = RequestMethod.POST)
+  public Object organize(
+    HttpServletRequest request,
+    @PathVariable Map<String, String> path,
+    @RequestBody(required = false) JsonNode body
+  ) {
+    return api.execute("organize", request, path, body, c ->
+      new OrganizationService(c).organize()
+    );
+  }
+
+  /** 18.2 以指令生成可编辑手帐 */
+  @RequestMapping(path = "/trips/{tripId}/journal-generations", method = RequestMethod.POST)
+  public Object generateDraft(
+    HttpServletRequest request,
+    @PathVariable Map<String, String> path,
+    @RequestBody(required = false) JsonNode body
+  ) {
+    return api.execute("generateDraft", request, path, body, c ->
+      new OrganizationService(c).generateDraft()
+    );
+  }
 }
